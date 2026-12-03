@@ -6,7 +6,9 @@ defmodule Tango.VaultTest do
   cryptographic security, key management, and error scenarios.
   """
 
-  use ExUnit.Case, async: true
+  # Not async: some tests change the encryption key in the application environment, which
+  # Tango.Vault reads each time, so they must not run while other tests encrypt
+  use ExUnit.Case, async: false
 
   alias Tango.Vault
 
@@ -267,18 +269,41 @@ defmodule Tango.VaultTest do
       # Test that decryption works for valid data
       assert {:ok, ^plaintext} = Vault.decrypt(encrypted)
 
-      # Note: Cloak may handle some corruption gracefully, focusing on successful operation
+      # A changed byte in the authentication tag, the value's last 16 bytes, is refused
+      <<rest::binary-size(byte_size(encrypted) - 1), last_byte>> = encrypted
+      assert {:error, _reason} = Vault.decrypt(rest <> <<Bitwise.bxor(last_byte, 1)>>)
     end
   end
 
-  describe "integration with Cloak vault behavior" do
-    test "vault is properly initialized" do
-      assert Process.whereis(Vault) != nil
+  describe "Ecto.Encrypted format" do
+    test "stores the format version and the key's tag in front of every value" do
+      assert <<1, 2, "v1", _salt_iv_ciphertext_and_auth_tag::binary>> = Vault.encrypt("token")
+    end
 
-      # Test that the vault can perform basic operations (indicating proper init)
-      test_data = "vault_initialization_test"
-      encrypted = Vault.encrypt(test_data)
-      assert {:ok, ^test_data} = Vault.decrypt(encrypted)
+    test "refuses a value encrypted with another key" do
+      other_key = %{tag: "v1", cipher: :aes_256_gcm, key: :crypto.strong_rand_bytes(32)}
+      encrypted_with_other_key = Ecto.Encrypted.encrypt([other_key], "token")
+
+      assert {:error, _reason} = Vault.decrypt(encrypted_with_other_key)
+    end
+
+    test "refuses a value Cloak wrote, so such values are entered again, not misread" do
+      # Cloak's AES.GCM format: its tag, then the IV, the authentication tag and the ciphertext
+      iv = :crypto.strong_rand_bytes(12)
+
+      {ciphertext, auth_tag} =
+        :crypto.crypto_one_time_aead(
+          :aes_256_gcm,
+          Vault.get_encryption_key(),
+          iv,
+          "token",
+          "AES256GCM",
+          true
+        )
+
+      written_by_cloak = <<1, 10, "AES.GCM.V1">> <> iv <> auth_tag <> ciphertext
+
+      assert {:error, _reason} = Vault.decrypt(written_by_cloak)
     end
 
     test "can encrypt and decrypt large amounts of data efficiently" do
