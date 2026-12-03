@@ -40,9 +40,8 @@ defmodule Tango.MixProject do
     [
       # Database and encryption
       {:postgrex, "~> 0.19", optional: true},
-      {:ecto, "~> 3.14"},
-      {:ecto_sql, "~> 3.14"},
-      {:cloak_ecto, "~> 1.3"},
+      {:ecto, "~> 3.15"},
+      {:ecto_sql, "~> 3.15"},
       {:plug, "~> 1.19"},
 
       # Optional Phoenix/LiveView for component library

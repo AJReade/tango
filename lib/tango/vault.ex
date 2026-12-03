@@ -1,48 +1,43 @@
 defmodule Tango.Vault do
   @moduledoc """
-  Encryption vault for OAuth token storage.
+  Encrypts OAuth tokens and client secrets for storage.
+
+  It uses `Ecto.Encrypted`: AES-256-GCM through Erlang's `:crypto`, with a key derived
+  for each value from the configured `:encryption_key` and a random salt, and the key's
+  tag stored in front of every value. It needs no process.
   """
 
-  use Cloak.Vault, otp_app: :tango
+  @key_tag "v1"
 
-  @impl GenServer
-  def init(config) do
-    config =
-      Keyword.put(config, :ciphers,
-        default: {
-          Cloak.Ciphers.AES.GCM,
-          tag: "AES.GCM.V1", key: get_encryption_key(), iv_length: 12
-        }
-      )
-
-    {:ok, config}
-  end
+  @doc "The keys values are encrypted and decrypted with. The first one encrypts."
+  def keys, do: [%{tag: @key_tag, cipher: :aes_256_gcm, key: get_encryption_key()}]
 
   @doc """
-  Encrypts data using the default cipher.
+  Encrypts data with the first key.
 
   ## Examples
 
       encrypted = Tango.Vault.encrypt("sensitive_token")
       decrypted = Tango.Vault.decrypt(encrypted)
   """
-  def encrypt(plaintext), do: encrypt!(plaintext)
+  def encrypt(plaintext) when is_binary(plaintext), do: Ecto.Encrypted.encrypt(keys(), plaintext)
 
   @doc """
-  Decrypts data using the appropriate cipher.
+  Decrypts data with the key whose tag it carries.
 
   Returns `{:ok, plaintext}` or `{:error, reason}`.
   """
-  def decrypt(ciphertext) do
-    {:ok, decrypt!(ciphertext)}
-  rescue
-    error -> {:error, Exception.message(error)}
+  def decrypt(ciphertext) when is_binary(ciphertext) do
+    case Ecto.Encrypted.decrypt(keys(), ciphertext) do
+      {:ok, plaintext} -> {:ok, plaintext}
+      :error -> {:error, "not encrypted with a key Tango.Vault has, or altered since"}
+    end
   end
 
   @doc """
   Gets the encryption key from application configuration.
 
-  This function is called by Cloak to get the encryption key at runtime.
+  Accepts 32 raw bytes or their base64 encoding. Read each time a key is needed.
   """
   def get_encryption_key do
     key = Application.get_env(:tango, :encryption_key)
