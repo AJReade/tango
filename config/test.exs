@@ -21,14 +21,6 @@ config :tango, Tango.TestRepo,
   log: false,
   priv: "priv/repo"
 
-# Cloak configuration for encryption in tests
-config :cloak, Tango.Vault,
-  ciphers: [
-    default:
-      {Cloak.Ciphers.AES.GCM,
-       tag: "AES.GCM.V1", key: Base.decode64!("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=")}
-  ]
-
 # Suppress ExUnit async warnings
 config :ex_unit,
   capture_log: true

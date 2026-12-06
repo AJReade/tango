@@ -5,7 +5,7 @@ defmodule Tango.Types.EncryptedBinaryTest do
 
   describe "cast/1" do
     test "casts nil to nil" do
-      assert {:ok, nil} = EncryptedBinary.cast(nil)
+      assert {:ok, nil} = Ecto.Type.cast(EncryptedBinary, nil)
     end
 
     test "casts binary strings" do
@@ -27,7 +27,7 @@ defmodule Tango.Types.EncryptedBinaryTest do
 
   describe "load/1" do
     test "loads nil to nil" do
-      assert {:ok, nil} = EncryptedBinary.load(nil)
+      assert {:ok, nil} = Ecto.Type.load(EncryptedBinary, nil)
     end
 
     test "loads encrypted binary and decrypts it" do
@@ -55,7 +55,7 @@ defmodule Tango.Types.EncryptedBinaryTest do
 
   describe "dump/1" do
     test "dumps nil to nil" do
-      assert {:ok, nil} = EncryptedBinary.dump(nil)
+      assert {:ok, nil} = Ecto.Type.dump(EncryptedBinary, nil)
     end
 
     test "dumps plaintext by encrypting it" do
@@ -162,14 +162,10 @@ defmodule Tango.Types.EncryptedBinaryTest do
     end
 
     test "handles nil values throughout Ecto lifecycle" do
-      # Cast nil
-      assert {:ok, nil} = EncryptedBinary.cast(nil)
-
-      # Dump nil
-      assert {:ok, nil} = EncryptedBinary.dump(nil)
-
-      # Load nil
-      assert {:ok, nil} = EncryptedBinary.load(nil)
+      # Ecto never hands nil to the type: it stays nil at every stage
+      assert {:ok, nil} = Ecto.Type.cast(EncryptedBinary, nil)
+      assert {:ok, nil} = Ecto.Type.dump(EncryptedBinary, nil)
+      assert {:ok, nil} = Ecto.Type.load(EncryptedBinary, nil)
     end
   end
 

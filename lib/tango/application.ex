@@ -5,9 +5,7 @@ defmodule Tango.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [
-      Tango.Vault
-    ]
+    children = []
 
     # Add TestRepo in test environment for library testing
     children =
